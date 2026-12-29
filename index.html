@@ -227,33 +227,23 @@
     const getMode=()=>localStorage.getItem(MODE_KEY)||'demo';
     const setMode=m=>localStorage.setItem(MODE_KEY,m);
 
-    // Tab switching including Telegram
-    function switchAuthTab(tab) {
-      ['login','register','telegram'].forEach(t => {
-        document.getElementById('tab-'+t).className = 'flex-1 py-2 rounded font-medium ' + (t===tab ? 'bg-accent text-bg' : 'text-muted');
-        document.getElementById(t+'-form').classList.toggle('hidden', t!==tab);
-      });
-    }
-    document.getElementById('tab-login').onclick=()=>switchAuthTab('login');
-    document.getElementById('tab-register').onclick=()=>switchAuthTab('register');
-    document.getElementById('tab-telegram').onclick=()=>switchAuthTab('telegram');
-
-    document.getElementById('register-form').onsubmit=e=>{e.preventDefault();const name=document.getElementById('reg-name').value.trim(),email=document.getElementById('reg-email').value.trim().toLowerCase(),pass=document.getElementById('reg-password').value,confirm=document.getElementById('reg-confirm').value,err=document.getElementById('reg-error');if(pass!==confirm)return err.textContent='Passwords do not match';if(pass.length<6)return err.textContent='Min 6 characters';const users=getUsers();if(users[email])return err.textContent='Account exists';users[email]={name,password:btoa(pass),demoBalances:{USDT:10000,BTC:0.15,ETH:2.4,SOL:45,USDC:5000,USD:8000},liveBalances:{USDT:0,BTC:0,ETH:0,SOL:0,USDC:0,USD:0},trades:[],alerts:[],wallet:null,copies:[],telegram:null,tgWallet:null};saveUsers(users);setSession(email);showTerminal();};
-    document.getElementById('login-form').onsubmit=e=>{e.preventDefault();const email=document.getElementById('login-email').value.trim().toLowerCase(),pass=document.getElementById('login-password').value,users=getUsers(),err=document.getElementById('login-error');if(!users[email]||users[email].password!==btoa(pass))return err.textContent='Invalid credentials';setSession(email);showTerminal();};
+    // Auth is now Telegram-only (Bloom style)
+    // Old tab/form handlers removed to prevent errors
 
     // Real Telegram Login Widget callback
     window.onTelegramAuth = function(user) {
       const email = `tg_${user.id}@fomosos.local`;
       const users = getUsers();
       if (!users[email]) {
-        users[email] = { name: user.first_name || user.username, password: null, demoBalances:{USDT:10000,BTC:0.15,ETH:2.4,SOL:45,USDC:5000,USD:8000}, liveBalances:{USDT:0,BTC:0,ETH:0,SOL:0,USDC:0,USD:0}, trades:[], alerts:[], wallet:null, copies:[], telegram: { username: user.username, id: user.id, first_name: user.first_name }, tgWallet: null };
+        users[email] = { name: user.first_name || user.username || 'Trader', password: null, demoBalances:{USDT:10000,BTC:0.15,ETH:2.4,SOL:45,USDC:5000,USD:8000}, liveBalances:{USDT:0,BTC:0,ETH:0,SOL:0,USDC:0,USD:0}, trades:[], alerts:[], wallet:null, copies:[], telegram: { username: user.username, id: user.id, first_name: user.first_name }, tgWallet: null };
         saveUsers(users);
       }
       setSession(email);
       showTerminal();
       setTimeout(() => {
-        document.querySelector('[data-view="trade"]')?.click();
-      }, 50);
+        const tradeBtn = document.querySelector('[data-view="trade"]');
+        if (tradeBtn) tradeBtn.click();
+      }, 100);
     };
 
     // Telegram simulated login (fallback)
