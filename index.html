@@ -3,449 +3,277 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FOMOSOS Terminal</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+  <title>FOMOSOS</title>
+  <meta name="description" content="FOMOSOS — the preferred option for traders. Live terminal, PNL, and a simulated crypto desk.">
+  <meta name="theme-color" content="#0a0e17">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           colors: {
-            bg: '#0a0e17', ink: '#0d1117', card: '#161b22', line: '#30363d',
-            accent: '#f0b429', muted: '#8b949e', green: '#3fb950', red: '#f85149'
+            bg: '#0a0e17',
+            ink: '#0d1220',
+            card: '#121826',
+            fg: '#e8eefc',
+            muted: '#8b9bb4',
+            accent: '#00d4aa',
+            success: '#22c55e',
+            line: '#1e293b',
           },
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
-        }
-      }
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
     }
   </script>
   <style>
-    body { background: #0a0e17; color: #e8eefc; }
-    .tab.active, .nav-tab.active { border-bottom: 2px solid #f0b429; color: #f0b429; }
-    .pair.selected { background: #21262d; border-left: 3px solid #f0b429; }
-    #chart { width: 100%; height: 360px; }
-    .hidden { display: none !important; }
-    .modal { background: rgba(0,0,0,0.7); }
-    @media (max-width: 768px) {
-      #view-trade { flex-direction: column; height: auto; }
-      aside { width: 100% !important; max-height: 40vh; }
-      #chart { height: 280px; }
+    body { background-color: #0a0e17; color: #e8eefc; }
+    .desk-grid {
+      background-image: radial-gradient(circle at 1px 1px, rgba(0, 212, 170, 0.08) 1px, transparent 0);
+      background-size: 24px 24px;
     }
   </style>
 </head>
-<body class="min-h-screen bg-bg font-sans text-sm">
-
-  <!-- AUTH - Bloom style -->
-  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-black">
-    <div class="w-full max-w-sm bg-[#1a1a1a] rounded-2xl p-8 text-center border border-[#2a2a2a] shadow-2xl">
-      <div class="mx-auto w-14 h-14 rounded-xl bg-white flex items-center justify-center text-2xl mb-5 font-bold text-black">F</div>
-      <h1 class="text-2xl font-bold text-white">FOMOSOS</h1>
-      <h2 class="text-lg font-semibold text-white mt-5">Start Trading Instantly</h2>
-      <p class="text-muted mt-1 text-sm">Link your Telegram to start trading</p>
-      <a id="connect-telegram-btn" href="https://t.me/tradefomosos_bot?start=webauth" class="mt-7 block w-full py-3.5 rounded-xl bg-[#229ED9] hover:bg-[#1a8bc7] font-semibold text-white text-center transition">
-        ✈️ Connect Telegram
-      </a>
-      <p class="text-xs text-muted mt-5 leading-relaxed">Connected via Telegram API,<br>no personal data is stored.</p>
-    </div>
-  </div>
-
-  <!-- TERMINAL (same structure as before, key parts updated) -->
-  <div id="terminal-screen" class="hidden min-h-screen">
-    <header class="sticky top-0 z-50 border-b border-line bg-ink/95 backdrop-blur">
-      <div class="flex items-center justify-between px-4 py-3 flex-wrap gap-2">
-        <div class="flex items-center gap-3">
-          <span class="text-xl font-extrabold"><span class="text-accent">FOMO</span>SOS</span>
-          <span id="mode-badge" class="text-xs px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-400">DEMO</span>
-          <span id="tg-badge" class="text-xs px-2 py-0.5 rounded bg-[#229ED9]/20 text-[#229ED9] hidden">TG</span>
+<body class="min-h-screen bg-bg font-sans antialiased">
+  <div class="min-h-screen bg-bg">
+    <!-- Header -->
+    <header class="sticky top-0 z-40 border-b border-line bg-ink/95 p-4 backdrop-blur">
+      <div class="mx-auto flex max-w-6xl items-center">
+        <a href="/" class="text-xl font-extrabold">
+          <span class="text-accent">FO</span><span>MOSOS</span>
+        </a>
+        <div class="ml-auto flex items-center gap-2">
+          <a href="/login" class="ml-4 text-sm hover:text-accent">Login</a>
+          <a href="/register" class="ml-2 rounded bg-accent px-3 py-1 text-sm font-semibold text-bg hover:opacity-90">Register</a>
         </div>
-        <div class="flex items-center gap-3 text-sm flex-wrap">
-          <div class="text-right"><div class="text-muted text-xs">Balance</div><div id="header-balance" class="font-bold">$10,000.00</div></div>
-          <div class="text-right"><div class="text-muted text-xs">PnL</div><div id="header-pnl" class="font-bold text-green">+$0.00</div></div>
-          <button id="wallet-btn" class="rounded border border-accent px-3 py-1 text-accent text-xs hidden">Connect Wallet</button>
-          <div class="flex items-center gap-2"><span class="text-xs text-muted">Live</span><button id="mode-toggle" class="relative w-12 h-6 rounded-full bg-card border border-line"><span id="mode-knob" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-yellow-400 transition"></span></button></div>
-          <div class="text-right"><div class="text-xs text-muted" id="user-email"></div><button id="logout-btn" class="text-xs text-red">Logout</button></div>
-        </div>
-      </div>
-      <div class="flex border-b border-line text-sm px-2 overflow-x-auto">
-        <button class="nav-tab active px-4 py-2 whitespace-nowrap" data-view="trade">Trade</button>
-        <button class="nav-tab px-4 py-2 whitespace-nowrap" data-view="scanner">Scanner</button>
-        <button class="nav-tab px-4 py-2 whitespace-nowrap" data-view="telegram">Telegram Menu</button>
-        <button class="nav-tab px-4 py-2 whitespace-nowrap" data-view="copy">Copy Trading</button>
-        <button class="nav-tab px-4 py-2 whitespace-nowrap" data-view="portfolio">Portfolio</button>
-        <button class="nav-tab px-4 py-2 whitespace-nowrap" data-view="alerts">Alerts</button>
-        <button class="nav-tab px-4 py-2 whitespace-nowrap" data-view="wallet">Wallet</button>
-        <button class="nav-tab px-4 py-2 whitespace-nowrap" data-view="settings">Settings</button>
       </div>
     </header>
 
-    <!-- TRADE VIEW (abbreviated for brevity; full logic preserved in script) -->
-    <div id="view-trade" class="flex h-[calc(100vh-108px)]">
-      <aside class="w-full md:w-64 border-r border-line bg-ink overflow-y-auto">
-        <div class="p-3 border-b border-line"><input id="search" type="text" placeholder="Search pairs..." class="w-full rounded bg-card border border-line px-3 py-2 text-sm outline-none focus:border-accent"></div>
-        <div id="pairs-list" class="divide-y divide-line"></div>
-      </aside>
-      <main class="flex-1 flex flex-col min-w-0">
-        <div class="flex items-center justify-between border-b border-line px-4 py-3 bg-ink flex-wrap gap-2">
-          <div class="flex items-center gap-3"><h2 id="current-pair" class="text-xl font-bold">BTC/USDT</h2><div id="current-price" class="text-xl font-bold text-green">67,000.00</div><div id="current-change" class="text-sm text-green">+1.24%</div></div>
-          <div class="flex gap-3 text-xs text-muted"><span>H: <b id="high" class="text-white">68,120</b></span><span>L: <b id="low" class="text-white">65,890</b></span><span id="api-status" class="text-green">API Live</span></div>
+    <!-- Hero -->
+    <section class="desk-grid border-b border-line bg-ink">
+      <div class="mx-auto max-w-6xl px-5 py-20 text-center sm:py-28">
+        <p class="mb-4 text-xs font-semibold tracking-widest text-accent uppercase">Live prices connected · fomosos.site</p>
+        <h1 class="text-4xl font-extrabold leading-tight sm:text-6xl">
+          The Preferred<br><span class="text-accent">Option for Traders</span>
+        </h1>
+        <p class="mx-auto mt-6 max-w-2xl text-lg text-muted">
+          Dive into the world's largest financial market with our comprehensive forex trading platform. Whether you're a seasoned investor or just starting out, our user-friendly interface and expert tools empower you to seize opportunities in the global currency market.
+        </p>
+        <ul class="mx-auto mt-8 flex max-w-3xl flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-muted">
+          <li>✓ Accurate Profit Calculation</li>
+          <li>✓ Risk Management</li>
+          <li>✓ CopyTrading</li>
+          <li>✓ Courses</li>
+        </ul>
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <a href="/register" class="rounded-lg bg-accent px-8 py-3.5 font-bold text-bg no-underline transition hover:-translate-y-0.5 hover:shadow-lg">Register</a>
+          <a href="/login" class="rounded-lg border border-accent px-8 py-3.5 font-bold text-accent no-underline transition hover:bg-card">Sign in</a>
         </div>
-        <div class="flex border-b border-line px-2 text-xs overflow-x-auto">
-          <button class="chart-tf px-3 py-1.5">1m</button><button class="chart-tf px-3 py-1.5">5m</button><button class="chart-tf px-3 py-1.5">15m</button>
-          <button class="chart-tf px-3 py-1.5">1H</button><button class="chart-tf px-3 py-1.5">4H</button><button class="chart-tf px-3 py-1.5">1D</button>
-        </div>
-        <div id="chart" class="flex-1 bg-ink min-h-[280px]"></div>
-        <div class="h-36 border-t border-line bg-ink"><div id="bottom-content" class="p-2 text-xs overflow-y-auto h-full"></div></div>
-      </main>
-      <aside class="w-full md:w-72 border-l border-line bg-ink flex flex-col">
-        <div class="flex border-b border-line"><button id="buy-tab" class="flex-1 py-2.5 font-bold text-green border-b-2 border-green">BUY</button><button id="sell-tab" class="flex-1 py-2.5 font-bold text-red">SELL</button></div>
-        <div class="p-3 flex-1 overflow-y-auto text-sm">
-          <div class="mb-2"><label class="text-xs text-muted">Available</label><div id="available" class="font-bold">10,000.00 USDT</div></div>
-          <div class="mb-2"><label class="text-xs text-muted">Order Type</label><select id="order-type" class="w-full mt-1 rounded bg-card border border-line px-2 py-1.5 text-sm"><option value="market">Market</option><option value="limit">Limit</option><option value="stop">Stop-Loss</option><option value="tp">Take-Profit</option></select></div>
-          <div id="limit-price-row" class="mb-2 hidden"><label class="text-xs text-muted">Price</label><input id="limit-price" type="number" class="w-full mt-1 rounded bg-card border border-line px-2 py-1.5 text-sm"></div>
-          <div class="mb-2"><label class="text-xs text-muted">Amount</label><input id="amount" type="number" step="0.0001" class="w-full mt-1 rounded bg-card border border-line px-2 py-1.5 text-sm"></div>
-          <div class="mb-2"><label class="text-xs text-muted">Leverage</label><select id="leverage" class="w-full mt-1 rounded bg-card border border-line px-2 py-1.5 text-sm"><option>1x</option><option>2x</option><option>5x</option><option>10x</option><option>20x</option></select></div>
-          <div class="mb-2"><label class="text-xs text-muted">Total</label><input id="total" type="number" class="w-full mt-1 rounded bg-card border border-line px-2 py-1.5 text-sm" readonly></div>
-          <div class="grid grid-cols-4 gap-1 mb-2 text-xs"><button class="percent py-1 rounded bg-card border border-line" data-p="25">25%</button><button class="percent py-1 rounded bg-card border border-line" data-p="50">50%</button><button class="percent py-1 rounded bg-card border border-line" data-p="75">75%</button><button class="percent py-1 rounded bg-card border border-line" data-p="100">100%</button></div>
-          <button id="execute-btn" class="w-full py-2.5 rounded font-bold text-bg bg-green">BUY</button>
-          <div id="trade-message" class="mt-1 text-xs text-center"></div>
-          <div class="mt-3 flex gap-2"><button id="deposit-btn" class="flex-1 py-1.5 text-xs rounded border border-line">Deposit</button><button id="withdraw-btn" class="flex-1 py-1.5 text-xs rounded border border-line">Withdraw</button></div>
-        </div>
-        <div class="border-t border-line p-2 text-xs text-muted text-center"><span id="mode-note">Demo mode</span></div>
-      </aside>
-    </div>
+      </div>
+    </section>
 
-    <!-- SCANNER VIEW -->
-    <div id="view-scanner" class="hidden p-4 md:p-6 max-w-5xl mx-auto">
-      <div class="flex justify-between items-center mb-4">
-        <h2 class="text-2xl font-bold">Token Scanner</h2>
-        <div class="flex gap-2">
-          <button id="scan-web" class="px-3 py-1.5 rounded bg-accent text-bg text-sm font-semibold">Scan Web</button>
-          <button id="scan-tg" class="px-3 py-1.5 rounded border border-[#229ED9] text-[#229ED9] text-sm">Send to Telegram</button>
+    <!-- Popular Pairs -->
+    <section class="mx-auto max-w-6xl px-5 py-16">
+      <h2 class="text-center text-3xl font-bold">Popular Pairs</h2>
+      <p class="mt-2 text-center text-muted">Top pairs and live pricing</p>
+      <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <article class="rounded-xl border border-line bg-card p-6 text-center">
+          <p class="text-sm text-muted">Major Pair</p>
+          <h3 class="mt-1 text-2xl font-bold text-accent tabular-nums">EUR/USD</h3>
+          <p class="mt-2 text-lg font-semibold tabular-nums">1.0677</p>
+        </article>
+        <article class="rounded-xl border border-line bg-card p-6 text-center">
+          <p class="text-sm text-muted">Major Pair</p>
+          <h3 class="mt-1 text-2xl font-bold text-accent tabular-nums">GBP/USD</h3>
+          <p class="mt-2 text-lg font-semibold tabular-nums">1.2781</p>
+        </article>
+        <article class="rounded-xl border border-line bg-card p-6 text-center">
+          <p class="text-sm text-muted">Major Pair</p>
+          <h3 class="mt-1 text-2xl font-bold text-accent tabular-nums">USD/JPY</h3>
+          <p class="mt-2 text-lg font-semibold tabular-nums">162.57</p>
+        </article>
+        <article class="rounded-xl border border-line bg-card p-6 text-center">
+          <p class="text-sm text-muted">Gold</p>
+          <h3 class="mt-1 text-2xl font-bold text-accent tabular-nums">XAU/USD</h3>
+          <p class="mt-2 text-lg font-semibold tabular-nums">2,650.00</p>
+        </article>
+        <article class="rounded-xl border border-line bg-card p-6 text-center">
+          <p class="text-sm text-muted">Crypto</p>
+          <h3 class="mt-1 text-2xl font-bold text-accent tabular-nums">BTC/USDT</h3>
+          <p class="mt-2 text-lg font-semibold tabular-nums">67,000.00</p>
+        </article>
+        <article class="rounded-xl border border-line bg-card p-6 text-center">
+          <p class="text-sm text-muted">Crypto</p>
+          <h3 class="mt-1 text-2xl font-bold text-accent tabular-nums">ETH/USDT</h3>
+          <p class="mt-2 text-lg font-semibold tabular-nums">3,200.00</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Trusted -->
+    <section class="bg-ink py-16">
+      <div class="mx-auto max-w-6xl px-5 text-center">
+        <h2 class="text-3xl font-bold">Trusted</h2>
+        <p class="mt-2 text-muted">Best rated from traders</p>
+        <p class="mt-4 text-5xl font-extrabold text-accent tabular-nums">4.9/5</p>
+        <p class="mt-3 text-muted">We are featured in leading financial publications</p>
+      </div>
+    </section>
+
+    <!-- Stats -->
+    <section class="mx-auto grid max-w-6xl gap-4 px-5 py-16 sm:grid-cols-2 lg:grid-cols-4">
+      <article class="rounded-xl border border-line bg-card p-6 text-center">
+        <h3 class="text-3xl font-extrabold text-accent tabular-nums">84.65%</h3>
+        <p class="mt-2 text-sm text-muted">Last year winning ratio<span class="mt-1 block font-semibold text-success">+6.39%</span></p>
+      </article>
+      <article class="rounded-xl border border-line bg-card p-6 text-center">
+        <h3 class="text-3xl font-extrabold text-accent tabular-nums">4 Hours</h3>
+        <p class="mt-2 text-sm text-muted">Avg payout processing time</p>
+      </article>
+      <article class="rounded-xl border border-line bg-card p-6 text-center">
+        <h3 class="text-3xl font-extrabold text-accent tabular-nums">1 Day</h3>
+        <p class="mt-2 text-sm text-muted">To earn a trading account</p>
+      </article>
+      <article class="rounded-xl border border-line bg-card p-6 text-center">
+        <h3 class="text-3xl font-extrabold text-accent tabular-nums">10 Million</h3>
+        <p class="mt-2 text-sm text-muted">Trades opened last month</p>
+      </article>
+    </section>
+
+    <!-- What we offer -->
+    <section class="bg-ink py-16">
+      <div class="mx-auto max-w-6xl px-5">
+        <h2 class="text-center text-3xl font-bold">What we offer</h2>
+        <p class="mt-2 text-center text-muted">Provide all your needs</p>
+        <div class="mt-10 grid gap-4 md:grid-cols-2">
+          <article class="rounded-xl border border-line bg-card p-7">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-accent"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+            <h3 class="mt-4 text-lg font-semibold text-accent">01. Trading Accounts</h3>
+            <p class="mt-2 text-sm text-muted">Open your gateway to the financial markets with our trading account. Gain instant access to a wide range of assets, powerful trading tools, and personalized support. Start trading today and take control of your financial future.</p>
+          </article>
+          <article class="rounded-xl border border-line bg-card p-7">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-accent"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            <h3 class="mt-4 text-lg font-semibold text-accent">02. Trading Platforms</h3>
+            <p class="mt-2 text-sm text-muted">Empower your trading journey with our cutting-edge trading platforms. Seamlessly navigate the financial markets with intuitive interfaces, advanced charting tools, and lightning-fast execution.</p>
+          </article>
+          <article class="rounded-xl border border-line bg-card p-7">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-accent"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+            <h3 class="mt-4 text-lg font-semibold text-accent">03. Monitoring</h3>
+            <p class="mt-2 text-sm text-muted">Stay ahead of the curve with our comprehensive monitoring tools. Track market movements in real-time, analyze trends, and receive instant alerts on your preferred assets.</p>
+          </article>
+          <article class="rounded-xl border border-line bg-card p-7">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-accent"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+            <h3 class="mt-4 text-lg font-semibold text-accent">04. Training</h3>
+            <p class="mt-2 text-sm text-muted">Elevate your trading skills with our tailored training programs. From beginner basics to advanced strategies, our comprehensive training courses cover all aspects of trading.</p>
+          </article>
         </div>
       </div>
-      <div class="flex gap-2 mb-4">
-        <input id="scan-ca" type="text" placeholder="Paste CA (Solana/ETH/Base)..." class="flex-1 rounded bg-card border border-line px-3 py-2 text-sm outline-none focus:border-accent">
-        <button id="scan-btn" class="px-4 py-2 rounded bg-green text-bg font-semibold text-sm">Scan</button>
+    </section>
+
+    <!-- Pioneers -->
+    <section class="mx-auto max-w-6xl px-5 py-16">
+      <h2 class="text-center text-3xl font-bold">Pioneers in proprietary forex trading</h2>
+      <p class="mx-auto mt-4 max-w-3xl text-center text-muted">
+        As pioneers in proprietary forex trading, we've spearheaded innovative approaches to navigating the dynamic currency markets. Our expertise, coupled with advanced technology, allows us to stay ahead of the curve, providing our clients with unparalleled opportunities for success.
+      </p>
+      <div class="mt-10 grid gap-4 md:grid-cols-2">
+        <article class="rounded-xl border border-line bg-card p-7">
+          <h3 class="text-lg font-semibold text-accent">Mission statement</h3>
+          <p class="mt-3 text-sm text-muted">At FOMOSOS, our mission is to empower traders worldwide with the knowledge, tools, and support they need to achieve their financial goals in the forex market. We are committed to fostering a community of informed and confident traders.</p>
+        </article>
+        <article class="rounded-xl border border-line bg-card p-7">
+          <h3 class="text-lg font-semibold text-accent">Our commitment</h3>
+          <p class="mt-3 text-sm text-muted">We pledge to prioritize the success and satisfaction of our clients above all else. This commitment is reflected in our relentless pursuit of excellence and ongoing investment in cutting-edge technology.</p>
+          <ul class="mt-4 space-y-1 text-sm text-muted">
+            <li>Automated trading</li>
+            <li>High-frequency trading</li>
+            <li>Technical analysis</li>
+          </ul>
+        </article>
       </div>
-      <div id="scan-results" class="space-y-3"></div>
-      <div class="mt-6">
-        <h3 class="font-bold mb-2">PnL Card Generator</h3>
-        <div class="bg-card border border-line rounded-xl p-5 max-w-sm">
-          <div id="pnl-card" class="text-center">
-            <div class="text-xs text-muted mb-1">FOMOSOS</div>
-            <div class="text-lg font-bold" id="pnl-token">TOKEN</div>
-            <div class="text-3xl font-extrabold text-green mt-2" id="pnl-value">+0.00%</div>
-            <div class="text-xs text-muted mt-1" id="pnl-details">Entry → Current</div>
-          </div>
-          <button id="generate-pnl" class="mt-4 w-full py-2 rounded border border-accent text-accent text-sm">Generate Card</button>
-          <button id="download-pnl" class="mt-2 w-full py-2 rounded bg-accent text-bg text-sm hidden">Download</button>
+    </section>
+
+    <!-- Payouts -->
+    <section class="bg-ink py-16">
+      <div class="mx-auto max-w-3xl px-5 text-center">
+        <h2 class="text-3xl font-bold">Maximize gains, expect rapid payouts</h2>
+        <div class="mt-8 grid gap-4 sm:grid-cols-2">
+          <article class="rounded-xl border border-line bg-card p-6">
+            <h3 class="text-xl font-bold text-accent">Bank transfer</h3>
+            <p class="mt-1 text-sm text-muted">2–5 bank working days</p>
+          </article>
+          <article class="rounded-xl border border-line bg-card p-6">
+            <h3 class="text-xl font-bold text-accent">Payout ratio</h3>
+            <p class="mt-1 text-sm text-muted">85:15</p>
+          </article>
+        </div>
+        <p class="mt-8 text-muted">
+          Step into the realm of financial wizardry with FOMOSOS Funding — an exclusive trading oasis that nurtures the brilliance of skilled traders yearning to amplify their fortunes despite the constraints of capital.
+        </p>
+        <a href="/register" class="mt-8 inline-flex rounded-lg bg-accent px-8 py-3.5 font-bold text-bg no-underline transition hover:-translate-y-0.5">Start now</a>
+      </div>
+    </section>
+
+    <!-- Reasons -->
+    <section class="mx-auto max-w-6xl px-5 py-16">
+      <h2 class="text-center text-3xl font-bold">Reasons for choosing us</h2>
+      <div class="mt-10 grid gap-4 sm:grid-cols-2">
+        <article class="rounded-xl border border-line bg-card p-7">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-accent"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
+          <h3 class="mt-4 text-lg font-semibold text-accent">Friendly & Expert</h3>
+          <p class="mt-2 text-sm text-muted">Our team is comprised of knowledgeable professionals who are not only experts in the field of forex trading but also approachable and supportive.</p>
+        </article>
+        <article class="rounded-xl border border-line bg-card p-7">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-accent"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <h3 class="mt-4 text-lg font-semibold text-accent">24/7 Support</h3>
+          <p class="mt-2 text-sm text-muted">Our support team is available around the clock. Whether you have a question in the middle of the night or need assistance during a weekend trading session, we are here to help.</p>
+        </article>
+        <article class="rounded-xl border border-line bg-card p-7">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-accent"><path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/></svg>
+          <h3 class="mt-4 text-lg font-semibold text-accent">Award Winner</h3>
+          <p class="mt-2 text-sm text-muted">FOMOSOS proudly boasts a legacy of excellence, recognized by prestigious awards in the financial industry for innovation and client satisfaction.</p>
+        </article>
+        <article class="rounded-xl border border-line bg-card p-7">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-accent"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg>
+          <h3 class="mt-4 text-lg font-semibold text-accent">Best Profit Split</h3>
+          <p class="mt-2 text-sm text-muted">Our innovative profit-splitting model ensures that traders receive the best possible returns for their efforts. Fair and transparent.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="bg-ink py-16">
+      <div class="mx-auto max-w-3xl px-5">
+        <h2 class="text-center text-3xl font-bold">Common queries & solutions</h2>
+        <div class="mt-8 rounded-xl border border-line bg-card p-7">
+          <h3 class="font-semibold text-accent">Does FOMOSOS have a good reputation?</h3>
+          <p class="mt-2 text-sm text-muted">Absolutely. FOMOSOS prides itself on maintaining a stellar reputation in the forex trading community through excellence, transparency, and customer satisfaction.</p>
+          <h3 class="mt-6 font-semibold text-accent">How can I start my journey as a FOMOSOS trader?</h3>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted">
+            <li>Sign up and create your trader profile.</li>
+            <li>Verify your account.</li>
+            <li>Fund your practice balance.</li>
+            <li>Explore the live terminal.</li>
+            <li>Start trading.</li>
+            <li>Grow your portfolio.</li>
+          </ol>
+          <h3 class="mt-6 font-semibold text-accent">Who is eligible to join?</h3>
+          <p class="mt-2 text-sm text-muted">FOMOSOS welcomes traders from all backgrounds and experience levels, as long as you meet the legal requirements in your jurisdiction.</p>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- TELEGRAM MENU VIEW -->
-    <div id="view-telegram" class="hidden p-4 md:p-6 max-w-md mx-auto">
-      <div class="bg-white text-black rounded-2xl p-5 shadow-lg mb-4">
-        <h2 class="text-2xl font-extrabold mb-3">FOMOSOS TERMINAL</h2>
-        <p class="font-medium mb-1">Track. Analyze. Execute.</p>
-        <p class="mb-4">Solana • Ethereum • Base • BNB • Robinhood</p>
-        <p class="mb-2">Paste a contract address anytime to trade instantly.</p>
-        <div class="text-right text-xs text-gray-500">06:27</div>
-      </div>
-      <div class="grid grid-cols-2 gap-2 mb-4">
-        <button onclick="document.querySelector('[data-view=trade]').click();side='buy';updateAvailable();" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">💰 Buy</button>
-        <button onclick="document.querySelector('[data-view=trade]').click();side='sell';updateAvailable();" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">💸 Sell</button>
-        <button onclick="document.querySelector('[data-view=portfolio]').click()" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">📊 Portfolio</button>
-        <button onclick="document.querySelector('[data-view=trade]').click()" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">📈 Positions</button>
-        <button onclick="alert('Sniper mode: paste CA to snipe (demo)')" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">⚡ Sniper</button>
-        <button onclick="alert('AFK Trade enabled (demo)')" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">🤖 AFK Trade</button>
-        <button onclick="document.querySelector('[data-view=copy]').click()" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">👥 Copy Trade</button>
-        <button onclick="document.querySelector('[data-view=scanner]').click()" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">🔍 Discover</button>
-        <button onclick="document.querySelector('[data-view=wallet]').click()" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">👛 Wallets</button>
-        <button onclick="document.getElementById('order-type').value='limit';document.querySelector('[data-view=trade]').click();" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">📉 Limit Orders</button>
-        <button onclick="document.querySelector('[data-view=settings]').click()" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">⚙️ Settings</button>
-        <button onclick="alert('FOMOSOS Help: Paste CA to trade. Generate/import wallet in Wallet tab. Demo mode only.')" class="bg-green-600 text-white py-4 rounded-xl font-semibold flex items-center justify-center gap-2">❓ Help</button>
-      </div>
-      <div class="text-center text-sm text-muted">Default Buy: 0.1</div>
-      <div class="mt-4 text-center">
-        <button id="link-web-auth" class="px-4 py-2 rounded bg-accent text-bg font-semibold text-sm">Link Web Authentication</button>
-      </div>
-    </div>
-
-    <!-- COPY / PORTFOLIO / ALERTS (kept compact) -->
-    <div id="view-copy" class="hidden p-4 md:p-6 max-w-4xl mx-auto"><h2 class="text-2xl font-bold mb-4">Copy Trading</h2><div id="copy-traders" class="grid gap-4 md:grid-cols-2"></div><div class="mt-6"><h3 class="font-bold mb-2">Your Copies</h3><div id="my-copies" class="text-sm text-muted">None active</div></div></div>
-    <div id="view-portfolio" class="hidden p-4 md:p-6 max-w-4xl mx-auto"><h2 class="text-2xl font-bold mb-6">Portfolio</h2><div id="portfolio-list" class="space-y-3"></div><div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4"><div class="bg-card border border-line rounded-xl p-5"><div class="text-muted text-sm">Total Value</div><div id="port-total" class="text-3xl font-bold mt-1">$0.00</div></div><div class="bg-card border border-line rounded-xl p-5"><div class="text-muted text-sm">Unrealized PnL</div><div id="port-pnl" class="text-3xl font-bold mt-1 text-green">+$0.00</div></div></div></div>
-    <div id="view-alerts" class="hidden p-4 md:p-6 max-w-2xl mx-auto"><h2 class="text-2xl font-bold mb-4">Price Alerts</h2><div class="flex flex-wrap gap-2 mb-6"><select id="alert-pair" class="flex-1 min-w-[140px] rounded bg-card border border-line px-3 py-2 text-sm"></select><select id="alert-cond" class="rounded bg-card border border-line px-3 py-2 text-sm"><option value="above">Above</option><option value="below">Below</option></select><input id="alert-price" type="number" placeholder="Price" class="w-32 rounded bg-card border border-line px-3 py-2 text-sm"><button id="add-alert" class="px-4 py-2 rounded bg-accent text-bg font-semibold text-sm">Add</button></div><div id="alerts-list" class="space-y-2"></div></div>
-
-    <!-- WALLET VIEW (new) -->
-    <div id="view-wallet" class="hidden p-4 md:p-6 max-w-2xl mx-auto">
-      <h2 class="text-2xl font-bold mb-4">Wallet</h2>
-      <div class="bg-card border border-line rounded-xl p-5 mb-4">
-        <div class="text-sm text-muted">Telegram Linked</div>
-        <div id="tg-username" class="font-medium mt-1">Not linked</div>
-      </div>
-      <div class="bg-card border border-line rounded-xl p-5 mb-4">
-        <div class="text-sm text-muted">Trading Wallet</div>
-        <div id="wallet-address" class="font-mono text-xs mt-1 break-all">Not set</div>
-        <div class="mt-3 flex gap-2">
-          <button id="generate-wallet" class="flex-1 py-2 rounded border border-accent text-accent text-sm">Generate New</button>
-          <button id="import-wallet" class="flex-1 py-2 rounded border border-line text-sm">Import</button>
-        </div>
-      </div>
-      <div id="import-form" class="hidden bg-card border border-line rounded-xl p-4">
-        <input id="import-key" type="text" placeholder="Private key or seed (demo)" class="w-full rounded bg-ink border border-line px-3 py-2 text-sm mb-2">
-        <button id="confirm-import" class="w-full py-2 rounded bg-accent text-bg font-semibold text-sm">Import Wallet</button>
-      </div>
-    </div>
-
-    <!-- SETTINGS -->
-    <div id="view-settings" class="hidden p-4 md:p-6 max-w-xl mx-auto">
-      <h2 class="text-2xl font-bold mb-6">Settings</h2>
-      <div class="space-y-4">
-        <div class="bg-card border border-line rounded-xl p-4"><div class="text-sm text-muted">Account</div><div id="settings-email" class="font-medium mt-1"></div></div>
-        <div class="bg-card border border-line rounded-xl p-4"><div class="text-sm text-muted">Telegram</div><div id="settings-tg" class="font-medium mt-1 text-muted">Not linked</div></div>
-        <div class="bg-card border border-line rounded-xl p-4"><div class="text-sm text-muted">Wallet</div><div id="settings-wallet" class="font-medium mt-1 text-muted">Not connected</div></div>
-        <button id="reset-demo" class="w-full py-3 rounded border border-red text-red">Reset Demo Balances</button>
-      </div>
-    </div>
+    <!-- Footer -->
+    <footer class="mt-16 border-t border-line p-8 text-center text-sm text-muted">
+      <span class="text-xl font-extrabold"><span class="text-accent">FO</span><span>MOSOS</span></span>
+      <p class="mt-2">Practice desk only. Never send real crypto.</p>
+      <p class="mt-2">© 2026 FOMOSOS</p>
+    </footer>
   </div>
-
-  <!-- MODALS (deposit/withdraw/wallet kept) -->
-  <div id="wallet-modal" class="modal hidden fixed inset-0 z-50 flex items-center justify-center p-4"><div class="bg-ink border border-line rounded-xl p-6 w-full max-w-sm"><h3 class="text-lg font-bold mb-4">Connect Wallet</h3><button class="wallet-opt w-full py-3 mb-2 rounded border border-line hover:bg-card text-left px-4" data-wallet="Phantom">Phantom</button><button class="wallet-opt w-full py-3 mb-2 rounded border border-line hover:bg-card text-left px-4" data-wallet="MetaMask">MetaMask</button><button class="wallet-opt w-full py-3 rounded border border-line hover:bg-card text-left px-4" data-wallet="WalletConnect">WalletConnect</button><button id="close-wallet" class="mt-4 w-full py-2 text-sm text-muted">Cancel</button></div></div>
-  <div id="deposit-modal" class="modal hidden fixed inset-0 z-50 flex items-center justify-center p-4"><div class="bg-ink border border-line rounded-xl p-6 w-full max-w-sm"><h3 class="text-lg font-bold mb-4">Deposit</h3><select id="dep-asset" class="w-full mb-3 rounded bg-card border border-line px-3 py-2 text-sm"><option>USDT</option><option>USDC</option><option>BTC</option><option>ETH</option><option>SOL</option></select><input id="dep-amount" type="number" placeholder="Amount" class="w-full mb-4 rounded bg-card border border-line px-3 py-2 text-sm"><button id="confirm-dep" class="w-full py-3 rounded bg-green text-bg font-bold">Confirm Deposit</button><button id="close-dep" class="mt-2 w-full py-2 text-sm text-muted">Cancel</button></div></div>
-  <div id="withdraw-modal" class="modal hidden fixed inset-0 z-50 flex items-center justify-center p-4"><div class="bg-ink border border-line rounded-xl p-6 w-full max-w-sm"><h3 class="text-lg font-bold mb-4">Withdraw</h3><select id="wd-asset" class="w-full mb-3 rounded bg-card border border-line px-3 py-2 text-sm"><option>USDT</option><option>USDC</option><option>BTC</option><option>ETH</option><option>SOL</option></select><input id="wd-amount" type="number" placeholder="Amount" class="w-full mb-4 rounded bg-card border border-line px-3 py-2 text-sm"><button id="confirm-wd" class="w-full py-3 rounded bg-red text-bg font-bold">Confirm Withdraw</button><button id="close-wd" class="mt-2 w-full py-2 text-sm text-muted">Cancel</button></div></div>
-
-  <script>
-    // Core auth + state (extended for Telegram)
-    const USERS_KEY='fomosos_users', SESSION_KEY='fomosos_session', MODE_KEY='fomosos_mode';
-    const getUsers=()=>JSON.parse(localStorage.getItem(USERS_KEY)||'{}');
-    const saveUsers=u=>localStorage.setItem(USERS_KEY,JSON.stringify(u));
-    const getSession=()=>JSON.parse(localStorage.getItem(SESSION_KEY)||'null');
-    const setSession=email=>localStorage.setItem(SESSION_KEY,JSON.stringify({email}));
-    const clearSession=()=>localStorage.removeItem(SESSION_KEY);
-    const getMode=()=>localStorage.getItem(MODE_KEY)||'demo';
-    const setMode=m=>localStorage.setItem(MODE_KEY,m);
-
-    // Auth is now Telegram-only (Bloom style)
-    // Old tab/form handlers removed to prevent errors
-
-    // Real Telegram Login Widget callback
-    window.onTelegramAuth = function(user) {
-      const email = `tg_${user.id}@fomosos.local`;
-      const users = getUsers();
-      if (!users[email]) {
-        users[email] = { name: user.first_name || user.username || 'Trader', password: null, demoBalances:{USDT:10000,BTC:0.15,ETH:2.4,SOL:45,USDC:5000,USD:8000}, liveBalances:{USDT:0,BTC:0,ETH:0,SOL:0,USDC:0,USD:0}, trades:[], alerts:[], wallet:null, copies:[], telegram: { username: user.username, id: user.id, first_name: user.first_name }, tgWallet: null };
-        saveUsers(users);
-      }
-      setSession(email);
-      showTerminal();
-      setTimeout(() => {
-        const tradeBtn = document.querySelector('[data-view="trade"]');
-        if (tradeBtn) tradeBtn.click();
-      }, 100);
-    };
-
-    // Telegram simulated login (fallback)
-    document.getElementById('tg-login-btn') && (document.getElementById('tg-login-btn').onclick=()=>{
-      const username = prompt('Enter your Telegram username (demo):', 'trader_demo');
-      if (!username) return;
-      const email = `tg_${username.toLowerCase()}@fomosos.local`;
-      const users = getUsers();
-      if (!users[email]) {
-        users[email] = { name: username, password: null, demoBalances:{USDT:10000,BTC:0.15,ETH:2.4,SOL:45,USDC:5000,USD:8000}, liveBalances:{USDT:0,BTC:0,ETH:0,SOL:0,USDC:0,USD:0}, trades:[], alerts:[], wallet:null, copies:[], telegram: { username, id: Date.now() }, tgWallet: null };
-        saveUsers(users);
-      }
-      setSession(email);
-      showTerminal();
-    });
-
-    document.getElementById('logout-btn').onclick=()=>{clearSession();document.getElementById('terminal-screen').classList.add('hidden');document.getElementById('auth-screen').classList.remove('hidden');};
-
-    let isLive=getMode()==='live',walletConnected=false;
-    function updateModeUI(){const badge=document.getElementById('mode-badge'),knob=document.getElementById('mode-knob'),note=document.getElementById('mode-note'),wbtn=document.getElementById('wallet-btn');if(isLive){badge.textContent='LIVE';badge.className='text-xs px-2 py-0.5 rounded bg-green-500/20 text-green-400';knob.style.left='1.5rem';knob.className='absolute top-0.5 left-6 w-5 h-5 rounded-full bg-green-400 transition';note.textContent=walletConnected?'Live • Wallet connected':'Live • Connect wallet';wbtn.classList.remove('hidden');}else{badge.textContent='DEMO';badge.className='text-xs px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-400';knob.style.left='0.125rem';knob.className='absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-yellow-400 transition';note.textContent='Demo mode';wbtn.classList.add('hidden');}setMode(isLive?'live':'demo');loadUserData();}
-    document.getElementById('mode-toggle').onclick=()=>{isLive=!isLive;updateModeUI();};
-
-    const pairs=[{symbol:'BTC/USDT',price:67000,change:1.24,base:'BTC',quote:'USDT',cg:'bitcoin'},{symbol:'ETH/USDT',price:3200,change:-0.45,base:'ETH',quote:'USDT',cg:'ethereum'},{symbol:'SOL/USDC',price:182.45,change:4.2,base:'SOL',quote:'USDC',cg:'solana'},{symbol:'EUR/USD',price:1.0695,change:0.12,base:'EUR',quote:'USD'},{symbol:'GBP/USD',price:1.2775,change:-0.08,base:'GBP',quote:'USD'},{symbol:'XAU/USD',price:2650,change:0.35,base:'XAU',quote:'USD'},{symbol:'BONK/SOL',price:0.000021,change:12.4,base:'BONK',quote:'SOL'},{symbol:'USD/JPY',price:161.95,change:0.22,base:'USD',quote:'JPY'}];
-    const copyTraders=[{id:1,name:'Alpha Trader',pnl:42.5,winrate:78,followers:1240,style:'Scalping'},{id:2,name:'Crypto Whale',pnl:28.1,winrate:65,followers:890,style:'Swing'},{id:3,name:'SOL Sniper',pnl:61.3,winrate:71,followers:2100,style:'Sniping'},{id:4,name:'Forex Pro',pnl:19.4,winrate:62,followers:540,style:'Day Trade'}];
-    let currentPair=pairs[0],side='buy',balances={},trades=[],alerts=[],copies=[],chart,candleSeries;
-
-    function getCurrentUser(){const s=getSession();return s?getUsers()[s.email]:null;}
-    function loadUserData(){
-      const user=getCurrentUser();if(!user)return;
-      balances=isLive?{...user.liveBalances}:{...user.demoBalances};
-      trades=user.trades||[];alerts=user.alerts||[];copies=user.copies||[];walletConnected=!!(user.wallet||user.tgWallet);
-      document.getElementById('user-email').textContent=user.telegram?`@${user.telegram.username}`:getSession().email;
-      document.getElementById('settings-email').textContent=user.telegram?`Telegram: @${user.telegram.username}`:getSession().email;
-      document.getElementById('settings-tg').textContent=user.telegram?`@${user.telegram.username}`:'Not linked';
-      document.getElementById('settings-wallet').textContent=user.tgWallet||user.wallet||'Not connected';
-      document.getElementById('tg-username').textContent=user.telegram?`@${user.telegram.username}`:'Not linked';
-      document.getElementById('wallet-address').textContent=user.tgWallet||'Not set';
-      document.getElementById('tg-badge').classList.toggle('hidden',!user.telegram);
-      updateHeaderBalance();updateAvailable();renderBottom();renderPortfolio();renderAlerts();renderCopy();
-    }
-    function saveUserData(){const s=getSession();if(!s)return;const users=getUsers();if(!users[s.email])return;if(isLive)users[s.email].liveBalances={...balances};else users[s.email].demoBalances={...balances};users[s.email].trades=trades;users[s.email].alerts=alerts;users[s.email].copies=copies;users[s.email].wallet=walletConnected?(users[s.email].wallet||'Phantom'):null;saveUsers(users);}
-    function showTerminal(){document.getElementById('auth-screen').classList.add('hidden');document.getElementById('terminal-screen').classList.remove('hidden');isLive=getMode()==='live';updateModeUI();renderPairs();if(!chart)initChart();loadUserData();fillAlertPairs();renderCopyTraders();fetchRealPrices();}
-
-    // Wallet generate / import — update balance immediately
-    document.getElementById('generate-wallet').onclick=()=>{
-      const addr = '0x' + Array.from({length:40},()=>Math.floor(Math.random()*16).toString(16)).join('');
-      const user = getCurrentUser();
-      if (user) { 
-        user.tgWallet = addr; 
-        // Give starting balance on generate
-        if (isLive) user.liveBalances = { USDT: 500, BTC: 0.01, ETH: 0.5, SOL: 5, USDC: 500, USD: 0 };
-        else user.demoBalances = { USDT: 10000, BTC: 0.15, ETH: 2.4, SOL: 45, USDC: 5000, USD: 8000 };
-        const users=getUsers(); users[getSession().email]=user; saveUsers(users); 
-        loadUserData();
-        alert('Wallet generated: ' + addr.slice(0,10) + '... Balance updated.');
-      }
-    };
-    document.getElementById('import-wallet').onclick=()=>document.getElementById('import-form').classList.toggle('hidden');
-    document.getElementById('confirm-import').onclick=()=>{
-      const key = document.getElementById('import-key').value.trim();
-      if (!key) return;
-      const addr = '0x' + key.slice(0,40).padEnd(40,'0');
-      const user = getCurrentUser();
-      if (user) { 
-        user.tgWallet = addr; 
-        if (isLive) user.liveBalances = { USDT: 1000, BTC: 0.05, ETH: 1, SOL: 10, USDC: 1000, USD: 0 };
-        else user.demoBalances = { USDT: 15000, BTC: 0.2, ETH: 3, SOL: 50, USDC: 6000, USD: 9000 };
-        const users=getUsers(); users[getSession().email]=user; saveUsers(users); 
-        loadUserData(); 
-        document.getElementById('import-form').classList.add('hidden'); 
-        document.getElementById('import-key').value='';
-        alert('Wallet imported. Balance updated immediately.');
-      }
-    };
-
-    document.getElementById('link-web-auth').onclick = () => {
-      alert('Web authentication linked to Telegram account. You can now trade seamlessly across both.');
-      document.querySelector('[data-view="wallet"]').click();
-    };
-
-    // Rest of trading functions (simplified stubs that call existing logic)
-    async function fetchRealPrices(){try{const ids=pairs.filter(p=>p.cg).map(p=>p.cg).join(',');const res=await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);const data=await res.json();pairs.forEach(p=>{if(p.cg&&data[p.cg]){p.price=data[p.cg].usd;p.change=data[p.cg].usd_24h_change||p.change;}});updatePriceDisplay();renderPairs();document.getElementById('api-status').textContent='API Live';}catch(e){document.getElementById('api-status').textContent='API Fallback';}}
-    function renderPairs(){document.getElementById('pairs-list').innerHTML=pairs.map(p=>`<div class="pair px-3 py-2.5 cursor-pointer ${p.symbol===currentPair.symbol?'selected':''}" data-symbol="${p.symbol}"><div class="flex justify-between"><span class="font-medium">${p.symbol}</span><span class="${p.change>=0?'text-green':'text-red'} text-xs">${p.change>=0?'+':''}${p.change.toFixed(2)}%</span></div><div class="text-xs text-muted">${formatPrice(p.price)}</div></div>`).join('');document.querySelectorAll('.pair').forEach(d=>d.onclick=()=>selectPair(d.dataset.symbol));}
-    function selectPair(sym){currentPair=pairs.find(p=>p.symbol===sym);document.getElementById('current-pair').textContent=currentPair.symbol;updatePriceDisplay();generateCandles();renderOrderBook();updateAvailable();renderPairs();}
-    function formatPrice(p){if(p>=1000)return p.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});if(p>=1)return p.toFixed(4);return p.toFixed(6);}
-    function updatePriceDisplay(){const el=document.getElementById('current-price');el.textContent=formatPrice(currentPair.price);el.className=`text-xl font-bold ${currentPair.change>=0?'text-green':'text-red'}`;document.getElementById('current-change').textContent=`${currentPair.change>=0?'+':''}${currentPair.change.toFixed(2)}%`;document.getElementById('current-change').className=`text-sm ${currentPair.change>=0?'text-green':'text-red'}`;document.getElementById('high').textContent=formatPrice(currentPair.price*1.018);document.getElementById('low').textContent=formatPrice(currentPair.price*0.982);}
-    function initChart(){const c=document.getElementById('chart');chart=LightweightCharts.createChart(c,{layout:{background:{color:'#0d1117'},textColor:'#8b949e'},grid:{vertLines:{color:'#21262d'},horzLines:{color:'#21262d'}},rightPriceScale:{borderColor:'#30363d'},timeScale:{borderColor:'#30363d',timeVisible:true}});candleSeries=chart.addCandlestickSeries({upColor:'#3fb950',downColor:'#f85149',borderUpColor:'#3fb950',borderDownColor:'#f85149',wickUpColor:'#3fb950',wickDownColor:'#f85149'});generateCandles();new ResizeObserver(()=>chart.applyOptions({width:c.clientWidth,height:c.clientHeight})).observe(c);}
-    function generateCandles(){const candles=[];let price=currentPair.price*0.97;const now=Math.floor(Date.now()/1000);for(let i=160;i>=0;i--){const open=price;const close=price*(1+(Math.random()-0.48)*0.008);const high=Math.max(open,close)*(1+Math.random()*0.003);const low=Math.min(open,close)*(1-Math.random()*0.003);candles.push({time:now-i*60,open,high,low,close});price=close;}currentPair.price=candles[candles.length-1].close;candleSeries.setData(candles);updatePriceDisplay();}
-    function renderOrderBook(){let html='';const mid=currentPair.price;for(let i=6;i>=1;i--)html+=`<div class="grid grid-cols-2 text-red py-0.5 px-1 text-xs"><span>${formatPrice(mid*(1+i*0.0008))}</span><span class="text-right">${(Math.random()*2).toFixed(3)}</span></div>`;html+=`<div class="text-center py-1 font-bold text-green border-y border-line my-1 text-xs">${formatPrice(mid)}</div>`;for(let i=1;i<=6;i++)html+=`<div class="grid grid-cols-2 text-green py-0.5 px-1 text-xs"><span>${formatPrice(mid*(1-i*0.0008))}</span><span class="text-right">${(Math.random()*2).toFixed(3)}</span></div>`;document.getElementById('orderbook').innerHTML=html;}
-    function updateAvailable(){const q=currentPair.quote,b=currentPair.base;document.getElementById('available').textContent=side==='buy'?`${(balances[q]||0).toFixed(2)} ${q}`:`${(balances[b]||0).toFixed(4)} ${b}`;document.getElementById('execute-btn').textContent=`${side.toUpperCase()} ${currentPair.base}`;document.getElementById('execute-btn').className=`w-full py-2.5 rounded font-bold text-bg ${side==='buy'?'bg-green':'bg-red'}`;}
-    function executeTrade(){const amount=parseFloat(document.getElementById('amount').value);if(!amount||amount<=0)return showMsg('Enter amount',true);const price=currentPair.price,total=amount*price,q=currentPair.quote,b=currentPair.base,lev=parseInt(document.getElementById('leverage').value)||1;if(side==='buy'){if((balances[q]||0)<total/lev)return showMsg('Insufficient margin',true);balances[q]-=total/lev;balances[b]=(balances[b]||0)+amount;}else{if((balances[b]||0)<amount)return showMsg('Insufficient balance',true);balances[b]-=amount;balances[q]=(balances[q]||0)+total;}trades.unshift({pair:currentPair.symbol,side,amount,price,total,lev,time:new Date().toLocaleTimeString()});saveUserData();updateHeaderBalance();updateAvailable();renderBottom();renderPortfolio();showMsg('Executed',false);document.getElementById('amount').value='';document.getElementById('total').value='';}
-    function showMsg(msg,err){const el=document.getElementById('trade-message');el.textContent=msg;el.className=`mt-1 text-xs text-center ${err?'text-red':'text-green'}`;setTimeout(()=>el.textContent='',2000);}
-    function updateHeaderBalance(){let total=(balances.USDT||0)+(balances.USDC||0)+(balances.USD||0)+(balances.BTC||0)*67000+(balances.ETH||0)*3200+(balances.SOL||0)*182;document.getElementById('header-balance').textContent=`$${total.toLocaleString(undefined,{minimumFractionDigits:2})}`;document.getElementById('header-pnl').textContent=total>10000?`+$${(total-10000).toFixed(2)}`:`$${(total-10000).toFixed(2)}`;document.getElementById('header-pnl').className=total>=10000?'font-bold text-green':'font-bold text-red';}
-    function renderBottom(){document.getElementById('bottom-content').innerHTML=trades.length?trades.slice(0,12).map(t=>`<div class="flex justify-between py-1 border-b border-line/40 text-xs"><span>${t.time}</span><span class="${t.side==='buy'?'text-green':'text-red'}">${t.side.toUpperCase()} ${t.amount} ${t.pair} ${t.lev||1}x</span><span>@ ${formatPrice(t.price)}</span></div>`).join(''):'<div class="text-muted text-center py-4">No trades yet</div>';}
-    function renderPortfolio(){const assets=['USDT','USDC','USD','BTC','ETH','SOL'];const prices={USDT:1,USDC:1,USD:1,BTC:67000,ETH:3200,SOL:182};let html='',total=0;assets.forEach(a=>{const bal=balances[a]||0;const val=bal*(prices[a]||1);total+=val;if(bal>0)html+=`<div class="flex justify-between bg-card border border-line rounded-lg px-4 py-3"><div><div class="font-medium">${a}</div><div class="text-xs text-muted">${bal.toFixed(a==='BTC'||a==='ETH'||a==='SOL'?4:2)}</div></div><div class="text-right"><div class="font-medium">$${val.toFixed(2)}</div></div></div>`;});document.getElementById('portfolio-list').innerHTML=html||'<div class="text-muted">No assets</div>';document.getElementById('port-total').textContent=`$${total.toFixed(2)}`;document.getElementById('port-pnl').textContent=(total>=10000?'+':'')+`$${(total-10000).toFixed(2)}`;document.getElementById('port-pnl').className=`text-3xl font-bold mt-1 ${total>=10000?'text-green':'text-red'}`;}
-    function fillAlertPairs(){document.getElementById('alert-pair').innerHTML=pairs.map(p=>`<option>${p.symbol}</option>`).join('');}
-    function renderAlerts(){document.getElementById('alerts-list').innerHTML=alerts.length?alerts.map((a,i)=>`<div class="flex justify-between bg-card border border-line rounded px-4 py-2 text-sm"><span>${a.pair} ${a.cond} ${a.price}</span><button onclick="removeAlert(${i})" class="text-red text-xs">Remove</button></div>`).join(''):'<div class="text-muted text-sm">No alerts</div>';}
-    window.removeAlert=i=>{alerts.splice(i,1);saveUserData();renderAlerts();};
-    function renderCopyTraders(){document.getElementById('copy-traders').innerHTML=copyTraders.map(t=>`<div class="bg-card border border-line rounded-xl p-4"><div class="flex justify-between items-start"><div><div class="font-bold">${t.name}</div><div class="text-xs text-muted">${t.style}</div></div><div class="text-right"><div class="text-green font-bold">+${t.pnl}%</div><div class="text-xs text-muted">${t.winrate}% WR</div></div></div><div class="text-xs text-muted mt-2">${t.followers} followers</div><button onclick="toggleCopy(${t.id})" class="mt-3 w-full py-1.5 text-xs rounded border ${copies.includes(t.id)?'border-red text-red':'border-accent text-accent'}">${copies.includes(t.id)?'Stop Copying':'Copy Trader'}</button></div>`).join('');}
-    window.toggleCopy=id=>{if(copies.includes(id))copies=copies.filter(c=>c!==id);else copies.push(id);saveUserData();renderCopy();renderCopyTraders();};
-    function renderCopy(){const active=copyTraders.filter(t=>copies.includes(t.id));document.getElementById('my-copies').innerHTML=active.length?active.map(t=>`<div class="py-1">${t.name} <span class="text-green">+${t.pnl}%</span></div>`).join(''):'None active';}
-
-    document.getElementById('add-alert').onclick=()=>{const pair=document.getElementById('alert-pair').value,cond=document.getElementById('alert-cond').value,price=parseFloat(document.getElementById('alert-price').value);if(!price)return;alerts.push({pair,cond,price});saveUserData();renderAlerts();document.getElementById('alert-price').value='';};
-    document.getElementById('buy-tab').onclick=()=>{side='buy';document.getElementById('buy-tab').classList.add('border-b-2','border-green');document.getElementById('sell-tab').classList.remove('border-b-2','border-red');updateAvailable();};
-    document.getElementById('sell-tab').onclick=()=>{side='sell';document.getElementById('sell-tab').classList.add('border-b-2','border-red');document.getElementById('buy-tab').classList.remove('border-b-2','border-green');updateAvailable();};
-    document.getElementById('execute-btn').onclick=executeTrade;
-    document.getElementById('order-type').onchange=e=>document.getElementById('limit-price-row').classList.toggle('hidden',e.target.value==='market');
-    document.getElementById('amount').oninput=()=>{const amt=parseFloat(document.getElementById('amount').value)||0;document.getElementById('total').value=(amt*currentPair.price).toFixed(2);};
-    document.querySelectorAll('.percent').forEach(btn=>btn.onclick=()=>{const pct=parseInt(btn.dataset.p)/100;const avail=side==='buy'?(balances[currentPair.quote]||0):(balances[currentPair.base]||0);const max=side==='buy'?avail/currentPair.price:avail;document.getElementById('amount').value=(max*pct).toFixed(6);document.getElementById('total').value=(max*pct*currentPair.price).toFixed(2);});
-    document.querySelectorAll('.nav-tab').forEach(btn=>btn.onclick=()=>{document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');['trade','scanner','telegram','copy','portfolio','alerts','wallet','settings'].forEach(v=>document.getElementById('view-'+v).classList.toggle('hidden',v!==btn.dataset.view));});
-
-    document.getElementById('wallet-btn').onclick=()=>document.getElementById('wallet-modal').classList.remove('hidden');
-    document.getElementById('close-wallet').onclick=()=>document.getElementById('wallet-modal').classList.add('hidden');
-    document.querySelectorAll('.wallet-opt').forEach(b=>b.onclick=()=>{walletConnected=true;const user=getCurrentUser();if(user){user.wallet=b.dataset.wallet;const users=getUsers();users[getSession().email]=user;saveUsers(users);}document.getElementById('wallet-modal').classList.add('hidden');updateModeUI();});
-    document.getElementById('deposit-btn').onclick=()=>document.getElementById('deposit-modal').classList.remove('hidden');
-    document.getElementById('close-dep').onclick=()=>document.getElementById('deposit-modal').classList.add('hidden');
-    document.getElementById('confirm-dep').onclick=()=>{const asset=document.getElementById('dep-asset').value,amt=parseFloat(document.getElementById('dep-amount').value);if(amt>0){balances[asset]=(balances[asset]||0)+amt;saveUserData();loadUserData();document.getElementById('deposit-modal').classList.add('hidden');document.getElementById('dep-amount').value='';}};
-    document.getElementById('withdraw-btn').onclick=()=>document.getElementById('withdraw-modal').classList.remove('hidden');
-    document.getElementById('close-wd').onclick=()=>document.getElementById('withdraw-modal').classList.add('hidden');
-    document.getElementById('confirm-wd').onclick=()=>{const asset=document.getElementById('wd-asset').value,amt=parseFloat(document.getElementById('wd-amount').value);if(amt>0&&(balances[asset]||0)>=amt){balances[asset]-=amt;saveUserData();loadUserData();document.getElementById('withdraw-modal').classList.add('hidden');document.getElementById('wd-amount').value='';}};
-    document.getElementById('reset-demo').onclick=()=>{if(confirm('Reset demo balances?')){const users=getUsers();const s=getSession();if(users[s.email]){users[s.email].demoBalances={USDT:10000,BTC:0.15,ETH:2.4,SOL:45,USDC:5000,USD:8000};saveUsers(users);loadUserData();}}};
-
-    // Token Scanner
-    const mockTokens = [
-      { name: 'PEPE', symbol: 'PEPE', ca: '0x6982508145454Ce325dDbE47a25d4ec3d2311933', chain: 'ETH', price: 0.000012, change: 45.2, mc: '1.2B', liq: '8.4M', risk: 'Low' },
-      { name: 'BONK', symbol: 'BONK', ca: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', chain: 'SOL', price: 0.000021, change: 12.4, mc: '1.8B', liq: '12M', risk: 'Low' },
-      { name: 'WIF', symbol: 'WIF', ca: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm', chain: 'SOL', price: 2.85, change: 8.1, mc: '2.8B', liq: '15M', risk: 'Medium' },
-      { name: 'New Gem', symbol: 'GEM', ca: '0x' + Math.random().toString(16).slice(2,42), chain: 'BASE', price: 0.0042, change: 180, mc: '420K', liq: '85K', risk: 'High' }
-    ];
-
-    function renderScanResults(tokens) {
-      document.getElementById('scan-results').innerHTML = tokens.map(t => `
-        <div class="bg-card border border-line rounded-xl p-4 flex justify-between items-center flex-wrap gap-2">
-          <div>
-            <div class="font-bold">${t.name} <span class="text-xs text-muted">(${t.chain})</span></div>
-            <div class="text-xs font-mono text-muted">${t.ca.slice(0,8)}...${t.ca.slice(-6)}</div>
-            <div class="text-xs mt-1">MC: $${t.mc} · Liq: $${t.liq} · Risk: <span class="${t.risk==='Low'?'text-green':t.risk==='Medium'?'text-yellow-400':'text-red'}">${t.risk}</span></div>
-          </div>
-          <div class="text-right">
-            <div class="text-lg font-bold ${t.change>=0?'text-green':'text-red'}">${t.change>=0?'+':''}${t.change.toFixed(1)}%</div>
-            <div class="text-xs text-muted">$${t.price}</div>
-            <button onclick="tradeToken('${t.symbol}')" class="mt-2 px-3 py-1 rounded bg-accent text-bg text-xs">Trade</button>
-          </div>
-        </div>
-      `).join('') || '<div class="text-muted">No results</div>';
-    }
-
-    document.getElementById('scan-btn').onclick = () => {
-      const ca = document.getElementById('scan-ca').value.trim();
-      const results = ca ? mockTokens.filter(t => t.ca.toLowerCase().includes(ca.toLowerCase()) || t.symbol.toLowerCase().includes(ca.toLowerCase())) : mockTokens;
-      renderScanResults(results.length ? results : [{ name: 'Custom Token', symbol: 'TOKEN', ca, chain: 'SOL', price: 0.001, change: 25, mc: '500K', liq: '50K', risk: 'Medium' }]);
-    };
-    document.getElementById('scan-web').onclick = () => renderScanResults(mockTokens);
-    document.getElementById('scan-tg').onclick = () => alert('Scanner results sent to linked Telegram (demo)');
-
-    window.tradeToken = (symbol) => {
-      const pair = pairs.find(p => p.symbol.startsWith(symbol)) || pairs[0];
-      selectPair(pair.symbol);
-      document.querySelector('[data-view="trade"]').click();
-    };
-
-    // PnL Card
-    document.getElementById('generate-pnl').onclick = () => {
-      const last = trades[0];
-      const token = last ? last.pair.split('/')[0] : 'BTC';
-      const pnl = last ? ((Math.random()-0.3)*40).toFixed(2) : (Math.random()*30).toFixed(2);
-      document.getElementById('pnl-token').textContent = token;
-      document.getElementById('pnl-value').textContent = (pnl>=0?'+':'') + pnl + '%';
-      document.getElementById('pnl-value').className = 'text-3xl font-extrabold ' + (pnl>=0?'text-green':'text-red');
-      document.getElementById('pnl-details').textContent = last ? `Trade @ ${formatPrice(last.price)}` : 'Demo PnL';
-      document.getElementById('download-pnl').classList.remove('hidden');
-    };
-    document.getElementById('download-pnl').onclick = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 400; canvas.height = 240;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#0d1117'; ctx.fillRect(0,0,400,240);
-      ctx.fillStyle = '#f0b429'; ctx.font = 'bold 16px Inter'; ctx.fillText('FOMOSOS PnL', 20, 40);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 28px Inter'; ctx.fillText(document.getElementById('pnl-token').textContent, 20, 90);
-      ctx.fillStyle = document.getElementById('pnl-value').className.includes('green') ? '#3fb950' : '#f85149';
-      ctx.font = 'bold 48px Inter'; ctx.fillText(document.getElementById('pnl-value').textContent, 20, 160);
-      ctx.fillStyle = '#8b949e'; ctx.font = '14px Inter'; ctx.fillText(document.getElementById('pnl-details').textContent, 20, 200);
-      const a = document.createElement('a'); a.download = 'fomosos-pnl.png'; a.href = canvas.toDataURL(); a.click();
-    };
-
-    setInterval(()=>{pairs.forEach(p=>{p.price*=(1+(Math.random()-0.5)*0.0008);p.change+=(Math.random()-0.5)*0.03;});updatePriceDisplay();renderOrderBook();renderPairs();},2000);
-    setInterval(fetchRealPrices,30000);
-
-    // Auto-open if Telegram auth param present
-    const urlParams = new URLSearchParams(window.location.search);
-    const tgUser = urlParams.get('tg_user');
-    if (tgUser) {
-      try {
-        const user = JSON.parse(decodeURIComponent(tgUser));
-        window.onTelegramAuth(user);
-      } catch(e) {}
-    }
-
-    if(getSession())showTerminal();
-  </script>
 </body>
 </html>
-<!-- force update Tue Dec 29 01:11:45 UTC 2026 -->
-
-<!-- update 1798507564 -->
