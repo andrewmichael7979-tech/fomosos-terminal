@@ -274,6 +274,10 @@
       }
       setSession(email);
       showTerminal();
+      // Force immediate open and switch to trade view
+      setTimeout(() => {
+        document.querySelector('[data-view="trade"]')?.click();
+      }, 100);
     };
 
     // Telegram simulated login (fallback)
@@ -461,6 +465,16 @@
 
     setInterval(()=>{pairs.forEach(p=>{p.price*=(1+(Math.random()-0.5)*0.0008);p.change+=(Math.random()-0.5)*0.03;});updatePriceDisplay();renderOrderBook();renderPairs();},2000);
     setInterval(fetchRealPrices,30000);
+
+    // Auto-open if Telegram auth param present
+    const urlParams = new URLSearchParams(window.location.search);
+    const tgUser = urlParams.get('tg_user');
+    if (tgUser) {
+      try {
+        const user = JSON.parse(decodeURIComponent(tgUser));
+        window.onTelegramAuth(user);
+      } catch(e) {}
+    }
 
     if(getSession())showTerminal();
   </script>
