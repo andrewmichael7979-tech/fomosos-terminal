@@ -62,12 +62,16 @@
         <button type="submit" class="w-full py-3 rounded bg-accent font-bold text-bg">Create Account</button>
         <p id="reg-error" class="text-red text-sm text-center"></p>
       </form>
-      <div id="telegram-form" class="space-y-4 hidden text-center">
-        <p class="text-muted text-sm">Sign in with your Telegram account to access the terminal and link your wallet.</p>
-        <div id="telegram-login-widget"></div>
-        <script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="tradefomosos_bot" data-size="large" data-onauth="onTelegramAuth(user)" data-request-access="write"></script>
-        <p class="text-xs text-muted">Telegram Login (@tradefomosos_bot)</p>
-        <p id="tg-error" class="text-red text-sm"></p>
+      <div id="telegram-form" class="space-y-6 hidden text-center">
+        <div class="mx-auto w-16 h-16 rounded-2xl bg-[#229ED9] flex items-center justify-center text-3xl">📱</div>
+        <div>
+          <h2 class="text-2xl font-bold">Start Trading Instantly</h2>
+          <p class="text-muted mt-1">Link your Telegram to start trading</p>
+        </div>
+        <a href="https://t.me/tradefomosos_bot?start=webauth" class="block w-full py-3.5 rounded-xl bg-[#229ED9] font-bold text-white text-center">
+          ✈️ Connect Telegram
+        </a>
+        <p class="text-xs text-muted">Connected via Telegram API, no personal data is stored.</p>
       </div>
       <p class="text-center text-xs text-muted mt-6">Live trading terminal. Connect wallet to trade.</p>
     </div>
