@@ -251,10 +251,9 @@
       }
       setSession(email);
       showTerminal();
-      // Force immediate open and switch to trade view
       setTimeout(() => {
         document.querySelector('[data-view="trade"]')?.click();
-      }, 100);
+      }, 50);
     };
 
     // Telegram simulated login (fallback)
